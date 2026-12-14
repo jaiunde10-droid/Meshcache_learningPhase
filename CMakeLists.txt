@@ -11,6 +11,7 @@ find_package(OpenSSL REQUIRED)
 add_executable(meshcache
     src/main.cpp
     src/hash.cpp
+    src/content_store.cpp
 )
 
 target_include_directories(meshcache PRIVATE include)
