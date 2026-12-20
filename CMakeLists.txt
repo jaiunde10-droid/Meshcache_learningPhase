@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.16)
 
 project(MeshCache LANGUAGES CXX)
@@ -15,5 +14,12 @@ add_executable(meshcache
 )
 
 target_include_directories(meshcache PRIVATE include)
-
 target_link_libraries(meshcache PRIVATE OpenSSL::Crypto)
+
+add_executable(tcp_server
+    src/tcp_server.cpp
+)
+
+add_executable(tcp_client
+    src/tcp_client.cpp
+)
