@@ -18,8 +18,15 @@ target_link_libraries(meshcache PRIVATE OpenSSL::Crypto)
 
 add_executable(tcp_server
     src/tcp_server.cpp
+    src/socket.cpp
+    src/network_utils.cpp
 )
+target_include_directories(tcp_server PRIVATE include)
 
 add_executable(tcp_client
     src/tcp_client.cpp
+    src/socket.cpp
+    src/network_utils.cpp
 )
+
+target_include_directories(tcp_client PRIVATE include)
