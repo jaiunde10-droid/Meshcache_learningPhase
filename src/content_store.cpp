@@ -8,6 +8,7 @@
 namespace fs = std::filesystem;
 
 ContentStore::ContentStore(const std::string& path) {
+
     storagePath = path;
 
     if (!fs::exists(storagePath)) {
@@ -56,6 +57,17 @@ bool ContentStore::hasFile(const std::string& hash) const {
     fs::path filePath = fs::path(storagePath) / hash;
 
     return fs::exists(filePath) && fs::is_regular_file(filePath);
+}
+
+std::string ContentStore::getObjectPath(const std::string& hash) const {
+
+    if (!hasFile(hash)) {
+        throw std::runtime_error("File not found in cache");
+    }
+
+    fs::path filePath = fs::path(storagePath) / hash;
+
+    return filePath.string();
 }
 
 void ContentStore::retrieveFile(

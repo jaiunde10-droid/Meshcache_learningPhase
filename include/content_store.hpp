@@ -15,6 +15,8 @@ public:
 
     bool hasFile(const std::string& hash) const;
 
+    std::string getObjectPath(const std::string& hash) const;
+
     void retrieveFile(
         const std::string& hash,
         const std::string& destinationPath

@@ -1,10 +1,13 @@
 
 #include "socket.hpp"
+#include "network_utils.hpp"
 #include "file_transfer.hpp"
+#include "content_store.hpp"
 #include "hash.hpp"
 
 #include <iostream>
-#include <exception>
+#include <stdexcept>
+#include <string>
 #include <filesystem>
 
 #include <sys/socket.h>
@@ -14,21 +17,35 @@
 int main(int argc, char* argv[]) {
 
     if (argc != 3) {
-        std::cout << "Usage: ./tcp_client <expected_hash> <destination>\n";
+        std::cout << "Usage: ./tcp_client <hash> <cache_directory>\n";
         return 1;
     }
 
+    std::string expectedHash = argv[1];
+    std::string cacheDirectory = argv[2];
+
     try {
 
-        std::string expectedHash = argv[1];
-        std::string destinationPath = argv[2];
+        if (expectedHash.length() != 64) {
+            throw std::runtime_error("Invalid SHA-256 hash length");
+        }
 
+        ContentStore store(cacheDirectory);
+
+        // First check the local cache
+        if (store.hasFile(expectedHash)) {
+            std::cout << "File already exists in local cache.\n";
+            return 0;
+        }
+
+        // Create client socket
         Socket clientSocket(socket(AF_INET, SOCK_STREAM, 0));
 
         if (clientSocket.get() == -1) {
             throw std::runtime_error("Socket creation failed");
         }
 
+        // Set up server address
         sockaddr_in serverAddress{};
 
         serverAddress.sin_family = AF_INET;
@@ -43,6 +60,7 @@ int main(int argc, char* argv[]) {
             throw std::runtime_error("Invalid server address");
         }
 
+        // Connect to Peer A
         if (connect(
                 clientSocket.get(),
                 (struct sockaddr*)&serverAddress,
@@ -52,30 +70,75 @@ int main(int argc, char* argv[]) {
             throw std::runtime_error("Connection failed");
         }
 
-        std::cout << "Connected to server!\n";
+        std::cout << "Connected to Peer A.\n";
+
+        // Send requested hash
+        if (!sendAll(
+                clientSocket.get(),
+                expectedHash.data(),
+                expectedHash.size()
+            )) {
+
+            throw std::runtime_error("Could not send requested hash");
+        }
+
+        // Receive server status
+        char status = 0;
+
+        if (!recvAll(
+                clientSocket.get(),
+                &status,
+                sizeof(status)
+            )) {
+
+            throw std::runtime_error("Could not receive server status");
+        }
+
+        if (status == 0) {
+            throw std::runtime_error("Requested file not found on Peer A");
+        }
+
+        if (status != 1) {
+            throw std::runtime_error("Invalid server response");
+        }
+
+        std::cout << "File found on Peer A. Downloading...\n";
+
+        // Receive into a temporary file
+        std::filesystem::path tempPath =
+            std::filesystem::path(cacheDirectory) / "incoming.tmp";
+
+        std::filesystem::remove(tempPath);
 
         if (!receiveFile(
                 clientSocket.get(),
-                destinationPath
+                tempPath.string()
             )) {
 
             throw std::runtime_error("File reception failed");
         }
 
-        // Verify the received file
+        // Verify received content
         std::string actualHash =
-            calculateFileHash(destinationPath);
+            calculateFileHash(tempPath.string());
 
         std::cout << "Expected hash: " << expectedHash << "\n";
         std::cout << "Received hash: " << actualHash << "\n";
 
-        if (actualHash == expectedHash) {
-            std::cout << "File integrity verified!\n";
-        }
-        else {
-            std::filesystem::remove(destinationPath);
+        if (actualHash != expectedHash) {
+            std::filesystem::remove(tempPath);
             throw std::runtime_error("Hash verification failed");
         }
+
+        std::cout << "File integrity verified!\n";
+
+        // Store verified content in local cache
+        std::string storedHash = store.storeFile(tempPath.string());
+
+        std::filesystem::remove(tempPath);
+
+        std::cout << "File stored in local cache.\n";
+        std::cout << "Stored hash: " << storedHash << "\n";
 
     }
     catch (const std::exception& e) {
