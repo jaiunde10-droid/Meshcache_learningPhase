@@ -20,13 +20,18 @@ add_executable(tcp_server
     src/tcp_server.cpp
     src/socket.cpp
     src/network_utils.cpp
+    src/file_transfer.cpp
 )
+
 target_include_directories(tcp_server PRIVATE include)
 
 add_executable(tcp_client
     src/tcp_client.cpp
     src/socket.cpp
     src/network_utils.cpp
+    src/file_transfer.cpp
+    src/hash.cpp
 )
 
 target_include_directories(tcp_client PRIVATE include)
+target_link_libraries(tcp_client PRIVATE OpenSSL::Crypto)
