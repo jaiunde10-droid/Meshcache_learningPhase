@@ -3,10 +3,14 @@
 #define CONTENT_STORE_HPP
 
 #include <string>
+#include <mutex>
 
 class ContentStore {
 private:
     std::string storagePath;
+
+    // Protects concurrent writes to this store
+    std::mutex storeMutex;
 
 public:
     ContentStore(const std::string& path);

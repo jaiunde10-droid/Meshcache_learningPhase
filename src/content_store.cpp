@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <stdexcept>
+#include <mutex>
 
 namespace fs = std::filesystem;
 
@@ -20,24 +21,28 @@ ContentStore::ContentStore(const std::string& path) {
     }
 }
 
+
 std::string ContentStore::storeFile(const std::string& filePath) {
 
-    // Calculate the hash of the original file
+    // Calculate hash before locking
     std::string hash = calculateFileHash(filePath);
 
-    // Use the hash as the filename
     fs::path destination = fs::path(storagePath) / hash;
+
+    // Only one thread can execute this section at a time
+    std::lock_guard<std::mutex> lock(storeMutex);
 
     // Avoid storing duplicate content
     if (fs::exists(destination)) {
         return hash;
     }
 
-    // Copy the file into the cache
+    // Copy file into cache
     fs::copy_file(filePath, destination);
 
     return hash;
 }
+
 
 bool ContentStore::hasFile(const std::string& hash) const {
 
