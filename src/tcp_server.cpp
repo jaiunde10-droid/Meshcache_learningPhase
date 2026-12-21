@@ -21,6 +21,12 @@ void handleClient(int clientFd, ContentStore& store) {
 
     Socket clientSocket(clientFd);
 
+    #this ensures every accepted client connection gets a 10-second send and receive timeout.
+    if (!setSocketTimeout(clientSocket.get(), 10)) {
+    std::cerr << "Could not set socket timeout\n";
+    return;
+    }   
+
     try {
 
         std::cout << "Peer connected!\n";
@@ -86,7 +92,7 @@ int main(int argc, char* argv[]) {
 
         ContentStore store(argv[1]);
 
-        ThreadPool pool(4);
+        ThreadPool pool(4, 20);
 
         struct sigaction signalAction{};
 
@@ -158,9 +164,16 @@ int main(int argc, char* argv[]) {
 
             try {
 
-                pool.enqueue([clientFd, &store]() {
+                bool queued = pool.enqueue([clientFd, &store]() {
                     handleClient(clientFd, store);
                 });
+
+                if (!queued) {
+
+                    std::cerr << "Server busy. Rejecting client.\n";
+
+                    Socket clientSocket(clientFd);
+                }
 
             }
             catch (const std::exception& e) {

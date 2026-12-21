@@ -4,15 +4,13 @@
 #include <stdexcept>
 #include <utility>
 
-ThreadPool::ThreadPool(int threadCount) {
+ThreadPool::ThreadPool(int threadCount, std::size_t queueSize)
+    : stopping(false), maxQueueSize(queueSize) {
 
-    if (threadCount <= 0) {
-        throw std::runtime_error("Thread count must be positive");
+    if (threadCount <= 0 || queueSize == 0) {
+        throw std::runtime_error("Invalid thread pool configuration");
     }
 
-    stopping = false;
-
-    // Create worker threads
     for (int i = 0; i < threadCount; i++) {
 
         workers.emplace_back([this]() {
@@ -24,48 +22,44 @@ ThreadPool::ThreadPool(int threadCount) {
                 {
                     std::unique_lock<std::mutex> lock(queueMutex);
 
-                    // Wait until a task arrives or shutdown begins
                     condition.wait(lock, [this]() {
                         return stopping || !tasks.empty();
                     });
 
-                    // Exit if shutdown has started and no tasks remain
                     if (stopping && tasks.empty()) {
                         return;
                     }
 
-                    // Take the next task
                     task = std::move(tasks.front());
-
                     tasks.pop();
                 }
 
-                // Execute task outside the queue lock
                 try {
                     task();
                 }
                 catch (...) {
-                    // Keep the worker alive if a task throws
+                    // Keep the worker alive if a task fails
                 }
             }
         });
     }
 }
 
-void ThreadPool::enqueue(std::function<void()> task) {
+bool ThreadPool::enqueue(std::function<void()> task) {
 
     {
         std::lock_guard<std::mutex> lock(queueMutex);
 
-        if (stopping) {
-            throw std::runtime_error("Thread pool is stopping");
+        if (stopping || tasks.size() >= maxQueueSize) {
+            return false;
         }
 
         tasks.push(std::move(task));
     }
 
-    // Wake one waiting worker
     condition.notify_one();
+
+    return true;
 }
 
 ThreadPool::~ThreadPool() {
@@ -76,10 +70,8 @@ ThreadPool::~ThreadPool() {
         stopping = true;
     }
 
-    // Wake all workers
     condition.notify_all();
 
-    // Wait for every worker to finish
     for (std::thread& worker : workers) {
 
         if (worker.joinable()) {

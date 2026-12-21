@@ -4,6 +4,8 @@
 #include <sys/socket.h>
 #include <cerrno>
 
+#include <sys/time.h>
+
 bool sendAll(int socketFd, const char* data, std::size_t length) {
 
     std::size_t totalSent = 0;
@@ -67,3 +69,43 @@ bool recvAll(int socketFd, char* buffer, std::size_t length) {
 
     return true;
 }
+
+
+bool setSocketTimeout(int socketFd, int seconds) {
+
+    if (seconds <= 0) {
+        return false;
+    }
+
+    timeval timeout{};
+
+    timeout.tv_sec = seconds;
+    timeout.tv_usec = 0;
+
+    // Set receive timeout
+    if (setsockopt(
+            socketFd,
+            SOL_SOCKET,
+            SO_RCVTIMEO,
+            &timeout,
+            sizeof(timeout)
+        ) == -1) {
+
+        return false;
+    }
+
+    // Set send timeout
+    if (setsockopt(
+            socketFd,
+            SOL_SOCKET,
+            SO_SNDTIMEO,
+            &timeout,
+            sizeof(timeout)
+        ) == -1) {
+
+        return false;
+    }
+
+    return true;
+}
+

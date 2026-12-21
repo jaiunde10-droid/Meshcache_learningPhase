@@ -8,6 +8,7 @@
 #include <functional>
 #include <mutex>
 #include <condition_variable>
+#include <cstddef>
 
 class ThreadPool {
 
@@ -22,13 +23,14 @@ private:
 
     bool stopping;
 
+    std::size_t maxQueueSize;
+
 public:
-    ThreadPool(int threadCount);
+    ThreadPool(int threadCount, std::size_t queueSize);
 
     ~ThreadPool();
 
-    void enqueue(std::function<void()> task);
-
+    bool enqueue(std::function<void()> task);
 };
 
 #endif
