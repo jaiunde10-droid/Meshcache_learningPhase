@@ -75,11 +75,20 @@ bool receiveFile(int socketFd, const std::string& destinationPath) {
     }
 
     // Convert size from network byte order
+
     std::uint64_t fileSize = 0;
 
     for (int i = 0; i < 8; i++) {
         fileSize = (fileSize << 8) |
-                   static_cast<unsigned char>(sizeBuffer[i]);
+                static_cast<unsigned char>(sizeBuffer[i]);
+    }
+
+    // checking for the file size.
+    const std::uint64_t MAX_FILE_SIZE = 1024ULL * 1024 * 1024;
+
+    if (fileSize > MAX_FILE_SIZE) {
+        std::cerr << "File size exceeds the allowed limit\n";
+        return false;
     }
 
     std::ofstream file(destinationPath, std::ios::binary);

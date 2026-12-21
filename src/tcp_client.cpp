@@ -14,6 +14,36 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 
+#include <vector>
+#include <unistd.h>
+
+// a function to create unique filenames for the temporary file.
+std::string createTemporaryFile(const std::string& directory) {
+
+    std::string templatePath =
+        (std::filesystem::path(directory) / ".incoming-XXXXXX").string();
+
+    std::vector<char> tempName(
+        templatePath.begin(),
+        templatePath.end()
+    );
+
+    tempName.push_back('\0');
+
+    int fd = mkstemp(tempName.data());
+
+    if (fd == -1) {
+        throw std::runtime_error("Could not create temporary file");
+    }
+
+    if (close(fd) == -1) {
+        std::filesystem::remove(tempName.data());
+        throw std::runtime_error("Could not close temporary file");
+    }
+
+    return std::string(tempName.data());
+}
+
 int main(int argc, char* argv[]) {
 
     if (argc != 3) {
@@ -109,14 +139,11 @@ int main(int argc, char* argv[]) {
         std::cout << "File found on Peer A. Downloading...\n";
 
         // Receive into a temporary file
-        std::filesystem::path tempPath =
-            std::filesystem::path(cacheDirectory) / "incoming.tmp";
-
-        std::filesystem::remove(tempPath);
+        std::string tempPath = createTemporaryFile(cacheDirectory);
 
         if (!receiveFile(
                 clientSocket.get(),
-                tempPath.string()
+                tempPath
             )) {
 
             throw std::runtime_error("File reception failed");
@@ -124,7 +151,7 @@ int main(int argc, char* argv[]) {
 
         // Verify received content
         std::string actualHash =
-            calculateFileHash(tempPath.string());
+            calculateFileHash(tempPath);
 
         std::cout << "Expected hash: " << expectedHash << "\n";
         std::cout << "Received hash: " << actualHash << "\n";
@@ -137,7 +164,7 @@ int main(int argc, char* argv[]) {
         std::cout << "File integrity verified!\n";
 
         // Store verified content in local cache
-        std::string storedHash = store.storeFile(tempPath.string());
+        std::string storedHash = store.storeFile(tempPath);
 
         std::filesystem::remove(tempPath);
 
