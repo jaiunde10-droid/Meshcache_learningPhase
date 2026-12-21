@@ -21,7 +21,7 @@ void handleClient(int clientFd, ContentStore& store) {
 
     Socket clientSocket(clientFd);
 
-    #this ensures every accepted client connection gets a 10-second send and receive timeout.
+    // this ensures every accepted client connection gets a 10-second send and receive timeout.
     if (!setSocketTimeout(clientSocket.get(), 10)) {
     std::cerr << "Could not set socket timeout\n";
     return;

@@ -16,7 +16,7 @@ bool sendAll(int socketFd, const char* data, std::size_t length) {
             socketFd,
             data + totalSent,
             length - totalSent,
-            0
+            MSG_NOSIGNAL
         );
 
         if (bytesSent == -1) {

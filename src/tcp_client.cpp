@@ -70,6 +70,10 @@ int main(int argc, char* argv[]) {
             throw std::runtime_error("Connection failed");
         }
 
+        if (!setSocketTimeout(clientSocket.get(), 10)) {
+            throw std::runtime_error("Could not set socket timeout");
+        }
+
         std::cout << "Connected to Peer A.\n";
 
         // Send requested hash
