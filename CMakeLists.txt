@@ -5,9 +5,12 @@ project(MeshCache LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(OpenSSL REQUIRED)
+find_package(Threads REQUIRED)
 
+# Main MeshCache CLI
 add_executable(meshcache
     src/main.cpp
     src/hash.cpp
@@ -15,9 +18,12 @@ add_executable(meshcache
 )
 
 target_include_directories(meshcache PRIVATE include)
-target_link_libraries(meshcache PRIVATE OpenSSL::Crypto)
 
+target_link_libraries(meshcache PRIVATE
+    OpenSSL::Crypto
+)
 
+# TCP Server
 add_executable(tcp_server
     src/tcp_server.cpp
     src/socket.cpp
@@ -28,9 +34,13 @@ add_executable(tcp_server
 )
 
 target_include_directories(tcp_server PRIVATE include)
-target_link_libraries(tcp_server PRIVATE OpenSSL::Crypto)
 
+target_link_libraries(tcp_server PRIVATE
+    OpenSSL::Crypto
+    Threads::Threads
+)
 
+# TCP Client
 add_executable(tcp_client
     src/tcp_client.cpp
     src/socket.cpp
@@ -41,4 +51,8 @@ add_executable(tcp_client
 )
 
 target_include_directories(tcp_client PRIVATE include)
-target_link_libraries(tcp_client PRIVATE OpenSSL::Crypto)
+
+target_link_libraries(tcp_client PRIVATE
+    OpenSSL::Crypto
+    Threads::Threads
+)
