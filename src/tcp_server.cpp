@@ -14,6 +14,9 @@
 #include <netinet/in.h>
 #include "thread_pool.hpp"
 
+#include <csignal>
+#include <cerrno>
+
 void handleClient(int clientFd, ContentStore& store) {
 
     Socket clientSocket(clientFd);
@@ -66,6 +69,11 @@ void handleClient(int clientFd, ContentStore& store) {
     }
 }
 
+volatile std::sig_atomic_t serverRunning = 1;
+
+void handleSignal(int signal) {
+    serverRunning = 0;
+}
 
 int main(int argc, char* argv[]) {
 
@@ -79,6 +87,16 @@ int main(int argc, char* argv[]) {
         ContentStore store(argv[1]);
 
         ThreadPool pool(4);
+
+        struct sigaction signalAction{};
+
+        signalAction.sa_handler = handleSignal;
+        sigemptyset(&signalAction.sa_mask);
+        signalAction.sa_flags = 0;
+
+        if (sigaction(SIGINT, &signalAction, nullptr) == -1) {
+            throw std::runtime_error("Could not register signal handler");
+        }
 
         Socket serverSocket(socket(AF_INET, SOCK_STREAM, 0));
 
@@ -120,7 +138,7 @@ int main(int argc, char* argv[]) {
 
         std::cout << "Peer A listening on port 5001...\n";
 
-        while (true) {
+       while (serverRunning) {
 
             int clientFd = accept(
                 serverSocket.get(),
@@ -129,15 +147,33 @@ int main(int argc, char* argv[]) {
             );
 
             if (clientFd == -1) {
+
+                if (errno == EINTR) {
+                    continue;
+                }
+
                 std::cerr << "Accept failed\n";
                 continue;
             }
 
-            pool.enqueue([clientFd, &store]() {
-                handleClient(clientFd, store);
-            });
+            try {
+
+                pool.enqueue([clientFd, &store]() {
+                    handleClient(clientFd, store);
+                });
+
+            }
+            catch (const std::exception& e) {
+
+                // If the task could not be queued, close the socket
+                Socket clientSocket(clientFd);
+
+                std::cerr << "Could not queue client: "
+                        << e.what() << "\n";
+            }
         }
 
+std::cout << "\nServer shutting down...\n";
     }
     catch (const std::exception& e) {
         std::cerr << "Server error: " << e.what() << "\n";
