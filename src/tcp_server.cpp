@@ -12,6 +12,7 @@
 
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include "thread_pool.hpp"
 
 void handleClient(int clientFd, ContentStore& store) {
 
@@ -77,6 +78,8 @@ int main(int argc, char* argv[]) {
 
         ContentStore store(argv[1]);
 
+        ThreadPool pool(4);
+
         Socket serverSocket(socket(AF_INET, SOCK_STREAM, 0));
 
         if (serverSocket.get() == -1) {
@@ -130,13 +133,9 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            std::thread clientThread(
-                handleClient,
-                clientFd,
-                std::ref(store)
-            );
-
-            clientThread.detach();
+            pool.enqueue([clientFd, &store]() {
+                handleClient(clientFd, store);
+            });
         }
 
     }

@@ -31,6 +31,7 @@ add_executable(tcp_server
     src/file_transfer.cpp
     src/content_store.cpp
     src/hash.cpp
+    src/thread_pool.cpp
 )
 
 target_include_directories(tcp_server PRIVATE include)

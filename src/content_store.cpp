@@ -6,6 +6,9 @@
 #include <stdexcept>
 #include <mutex>
 
+#include <vector>
+#include <unistd.h>
+
 namespace fs = std::filesystem;
 
 ContentStore::ContentStore(const std::string& path) {
@@ -22,26 +25,75 @@ ContentStore::ContentStore(const std::string& path) {
 }
 
 
+
 std::string ContentStore::storeFile(const std::string& filePath) {
 
-    // Calculate hash before locking
+    // Calculate the hash of the original file
     std::string hash = calculateFileHash(filePath);
 
     fs::path destination = fs::path(storagePath) / hash;
 
-    // Only one thread can execute this section at a time
     std::lock_guard<std::mutex> lock(storeMutex);
 
-    // Avoid storing duplicate content
-    if (fs::exists(destination)) {
+    if (hasFile(hash)) {
         return hash;
     }
 
-    // Copy file into cache
-    fs::copy_file(filePath, destination);
+    // Create a unique temporary filename inside the cache directory
+    std::string tempTemplate =
+        (fs::path(storagePath) / ".meshcache-XXXXXX").string();
+
+    std::vector<char> tempName(
+        tempTemplate.begin(),
+        tempTemplate.end()
+    );
+
+    tempName.push_back('\0');
+
+    int tempFd = mkstemp(tempName.data());
+
+    if (tempFd == -1) {
+        throw std::runtime_error("Could not create temporary file");
+    }
+
+    // Close the temporary file descriptor
+    if (close(tempFd) == -1) {
+        fs::remove(tempName.data());
+        throw std::runtime_error("Could not close temporary file");
+    }
+
+    std::string tempPath = tempName.data();
+
+    try {
+
+        // Copy content into the temporary file
+        fs::copy_file(
+            filePath,
+            tempPath,
+            fs::copy_options::overwrite_existing
+        );
+
+        // Verify the copied content before installing it
+        if (calculateFileHash(tempPath) != hash) {
+            throw std::runtime_error("File changed during storage");
+        }
+
+        // Atomically install the completed file
+        fs::rename(tempPath, destination);
+
+    }
+    catch (...) {
+
+        // Remove temporary file if something failed
+        std::error_code error;
+        fs::remove(tempPath, error);
+
+        throw;
+    }
 
     return hash;
 }
+
 
 
 bool ContentStore::hasFile(const std::string& hash) const {
