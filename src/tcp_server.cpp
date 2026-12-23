@@ -16,6 +16,7 @@
 
 #include <csignal>
 #include <cerrno>
+#include <cstring>
 
 void handleClient(int clientFd, ContentStore& store) {
 
@@ -158,8 +159,10 @@ int main(int argc, char* argv[]) {
                     continue;
                 }
 
-                std::cerr << "Accept failed\n";
-                continue;
+                std::cerr << "Accept failed: "
+                        << strerror(errno) << "\n";
+
+                break;
             }
 
             try {

@@ -1,4 +1,13 @@
+# CMake build files
 build/
-*.o
-*.out
-.cache/
+
+# Cache directories
+cache/
+cache*/
+
+# Temporary files
+*.tmp
+
+# Compiled test executables
+mutex_test
+thread_test

@@ -2,44 +2,49 @@
 #include "content_store.hpp"
 
 #include <iostream>
+#include <string>
 #include <exception>
 
 int main(int argc, char* argv[]) {
 
-    try {
-        ContentStore store("cache");
+    if (argc < 4) {
+        std::cout << "Usage:\n";
+        std::cout << "./meshcache store <file> <cache_directory>\n";
+        std::cout << "./meshcache check <hash> <cache_directory>\n";
+        std::cout << "./meshcache get <hash> <destination> <cache_directory>\n";
+        return 1;
+    }
 
-        if (argc < 3) {
-            std::cout << "Usage:\n";
-            std::cout << "./meshcache store <file>\n";
-            std::cout << "./meshcache check <hash>\n";
-            std::cout << "./meshcache get <hash> <destination>\n";
-            return 1;
-        }
+    try {
 
         std::string command = argv[1];
 
-        if (command == "store") {
-            std::string hash = store.storeFile(argv[2]);
+        // Last argument is always the cache directory.
+        ContentStore store(argv[argc - 1]);
 
+        if (command == "store") {
+
+            std::string hash = store.storeFile(argv[2]);
             std::cout << "File stored successfully.\n";
             std::cout << "SHA-256: " << hash << "\n";
         }
 
         else if (command == "check") {
+
             std::string hash = argv[2];
 
             if (store.hasFile(hash)) {
                 std::cout << "File exists in cache.\n";
-            } else {
+            }
+            else {
                 std::cout << "File not found in cache.\n";
             }
         }
 
         else if (command == "get") {
 
-            if (argc != 4) {
-                std::cout << "Usage: ./meshcache get <hash> <destination>\n";
+            if (argc != 5) {
+                std::cout << "Usage: ./meshcache get <hash> <destination> <cache_directory>\n";
                 return 1;
             }
 

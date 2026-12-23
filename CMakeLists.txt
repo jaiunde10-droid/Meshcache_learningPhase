@@ -17,12 +17,6 @@ add_executable(meshcache
     src/content_store.cpp
 )
 
-target_include_directories(meshcache PRIVATE include)
-
-target_link_libraries(meshcache PRIVATE
-    OpenSSL::Crypto
-)
-
 # TCP Server
 add_executable(tcp_server
     src/tcp_server.cpp
@@ -32,13 +26,6 @@ add_executable(tcp_server
     src/content_store.cpp
     src/hash.cpp
     src/thread_pool.cpp
-)
-
-target_include_directories(tcp_server PRIVATE include)
-
-target_link_libraries(tcp_server PRIVATE
-    OpenSSL::Crypto
-    Threads::Threads
 )
 
 # TCP Client
@@ -51,9 +38,19 @@ add_executable(tcp_client
     src/hash.cpp
 )
 
+# Include directories
+target_include_directories(meshcache PRIVATE include)
+target_include_directories(tcp_server PRIVATE include)
 target_include_directories(tcp_client PRIVATE include)
+
+# Link libraries
+target_link_libraries(meshcache PRIVATE OpenSSL::Crypto)
+
+target_link_libraries(tcp_server PRIVATE
+    OpenSSL::Crypto
+    Threads::Threads
+)
 
 target_link_libraries(tcp_client PRIVATE
     OpenSSL::Crypto
-    Threads::Threads
 )
